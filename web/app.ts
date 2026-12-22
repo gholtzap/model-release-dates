@@ -845,7 +845,6 @@ async function inspectModel(modelId: string): Promise<void> {
 
 function setMode(nextMode: RequestMode): void {
   mode = nextMode;
-  offset = 0;
   listFields.hidden = mode !== "list";
   itemFields.hidden = mode !== "item";
   identifierFields.hidden = mode !== "identifier";
@@ -930,6 +929,7 @@ resultsQueryInput.addEventListener("input", () => {
 
 resultsSearchForm.addEventListener("submit", (event) => {
   event.preventDefault();
+  offset = 0;
   setMode("list");
   void runListRequest();
 });
@@ -937,6 +937,7 @@ resultsSearchForm.addEventListener("submit", (event) => {
 for (const button of modeButtons) {
   button.addEventListener("click", () => {
     const requestedMode = button.dataset["mode"];
+    offset = 0;
     setMode(requestedMode === "item" || requestedMode === "identifier" ? requestedMode : "list");
   });
 }
