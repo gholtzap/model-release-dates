@@ -4,6 +4,7 @@ import { resolve } from "node:path";
 import test from "node:test";
 
 import notFoundHandler from "../api/not-found.js";
+import { models } from "../src/data.js";
 import { asArray, asRecord, responseBody, type JsonRecord } from "./helpers.js";
 import type { JsonValue } from "../src/types.js";
 
@@ -187,4 +188,12 @@ test("Vercel preserves API conditional-request and CORS behavior at the edge", (
       },
     ],
   });
+});
+
+test("the explorer offers every identifier namespace in the catalog", () => {
+  const html = readFileSync(resolve(process.cwd(), "public/index.html"), "utf8");
+  const select = /<select id="identifier-namespace"[^>]*>([\s\S]*?)<\/select>/.exec(html)?.[1] ?? "";
+  const offered = [...select.matchAll(/<option value="([^"]+)"/g)].map((match) => match[1]);
+  const published = new Set(models.flatMap((model) => model.identifiers.map(({ namespace }) => namespace)));
+  assert.deepEqual(offered.sort(), [...published].sort());
 });
