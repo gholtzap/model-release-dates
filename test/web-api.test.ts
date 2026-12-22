@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import test from "node:test";
 
 import modelHandler from "../api/model.js";
@@ -104,6 +106,17 @@ function validListBody(): JsonRecord {
 function responseModel(body: JsonRecord): JsonRecord {
   return asRecord(asArray(body["data"])[0]);
 }
+
+test("every provider in the explorer's filter lists models", async () => {
+  const page = readFileSync(resolve(process.cwd(), "public/index.html"), "utf8");
+  const select = /<select[^>]*id="provider"[^>]*>([\s\S]*?)<\/select>/.exec(page)?.[1] ?? "";
+  const providers = [...select.matchAll(/<option value="([^"]+)"/g)].map((match) => match[1] ?? "");
+  assert.ok(providers.length > 0);
+  for (const provider of providers) {
+    const result = await fetchModels(handlerFetch, defaultFilters({ provider }));
+    assert.ok(result.meta.total > 0, `${provider} lists no models`);
+  }
+});
 
 test("the explorer builds documented list URLs from practical filters", () => {
   assert.equal(
