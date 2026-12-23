@@ -135,7 +135,9 @@ const browserFetch: Fetcher = (input, init) => window.fetch(input, init);
 let mode: RequestMode = "list";
 let detailTab: DetailTab = "json";
 let mobilePanel: MobilePanel = "query";
-let offset = 0;
+// The list on screen. The form can hold edits that have not been run yet.
+let shownList: ListFilters | undefined;
+let requestInProgress = false;
 let total = 0;
 let selectedModelId: string | undefined;
 let lastResponse: object = {};
@@ -306,7 +308,7 @@ function sortOrder(): SortOrder {
   return orderInput.value === "desc" ? "desc" : "asc";
 }
 
-function filters(): ListFilters {
+function filters(offset = 0): ListFilters {
   return {
     q: queryInput.value,
     provider: providerInput.value,
@@ -349,7 +351,12 @@ function activePath(): string {
   if (mode === "identifier") {
     return buildIdentifierPath(identifierNamespaceInput.value, upstreamIdentifierInput.value);
   }
-  return buildListPath(filters());
+  return buildListPath(shownList !== undefined && isShown(filters()) ? shownList : filters());
+}
+
+function isShown(candidate: ListFilters): boolean {
+  return shownList !== undefined
+    && buildListPath({ ...shownList, offset: 0 }) === buildListPath({ ...candidate, offset: 0 });
 }
 
 function updateRequestPreview(): void {
@@ -371,6 +378,7 @@ function setStatus(kind: "ready" | "loading" | "success" | "error", text: string
 }
 
 function setBusy(busy: boolean): void {
+  requestInProgress = busy;
   runButton.disabled = busy;
   resultsPanel.setAttribute("aria-busy", String(busy));
   resultsLoading.hidden = !busy;
@@ -470,15 +478,16 @@ function renderModels(models: readonly ApiModel[]): void {
 }
 
 function renderPagination(count: number): void {
+  const offset = shownList?.offset ?? 0;
   if (total === 0) {
     resultRange.textContent = "0 results";
   } else {
     resultRange.textContent = `${offset + 1}–${offset + count} of ${total}`;
   }
-  const limit = Number(limitInput.value);
+  const limit = shownList?.limit ?? 1;
   pageNumber.textContent = `Page ${Math.floor(offset / limit) + 1}`;
-  previousPage.disabled = mode !== "list" || offset === 0;
-  nextPage.disabled = mode !== "list" || offset + count >= total;
+  previousPage.disabled = shownList === undefined || offset === 0;
+  nextPage.disabled = shownList === undefined || offset + count >= total;
 }
 
 function renderRawResponse(): void {
@@ -685,7 +694,7 @@ function showMobilePanel(panelName: MobilePanel, focusPanel = false): void {
   }
 }
 
-function syncLocation(): void {
+function syncLocation(list: ListFilters = filters()): void {
   const parameters = new URLSearchParams();
   if (mode === "item") {
     parameters.set("mode", "item");
@@ -695,7 +704,7 @@ function syncLocation(): void {
     parameters.set("namespace", identifierNamespaceInput.value);
     parameters.set("identifier", upstreamIdentifierInput.value.trim());
   } else {
-    const current = filters();
+    const current = list;
     const values: ReadonlyArray<readonly [string, string]> = [
       ["q", current.q.trim()],
       ["provider", current.provider],
@@ -726,15 +735,16 @@ function syncLocation(): void {
   history.replaceState(null, "", `${location.pathname}?${parameters.toString()}`);
 }
 
-async function runListRequest(): Promise<void> {
+async function runListRequest(current: ListFilters = filters()): Promise<void> {
   clearError();
   setBusy(true);
   const startedAt = performance.now();
   try {
-    const current = filters();
-    syncLocation();
+    syncLocation(current);
     const response = await fetchModels(browserFetch, current);
     lastResponse = response;
+    shownList = current;
+    updateRequestPreview();
     total = response.meta.total;
     renderModels(response.data);
     renderPagination(response.data.length);
@@ -767,6 +777,7 @@ async function runItemRequest(): Promise<void> {
     syncLocation();
     const response = await fetchModel(browserFetch, modelIdInput.value);
     lastResponse = response;
+    shownList = undefined;
     total = 1;
     renderModels([response.data]);
     renderPagination(1);
@@ -776,6 +787,7 @@ async function runItemRequest(): Promise<void> {
     setStatus("success", `200 OK · 1 model · ${Math.round(performance.now() - startedAt)} ms`);
     showMobilePanel("detail", true);
   } catch (error) {
+    shownList = undefined;
     total = 0;
     renderModels([]);
     renderPagination(0);
@@ -799,6 +811,7 @@ async function runIdentifierRequest(): Promise<void> {
       upstreamIdentifierInput.value,
     );
     lastResponse = response;
+    shownList = undefined;
     total = 1;
     renderModels([response.data]);
     renderPagination(1);
@@ -808,6 +821,7 @@ async function runIdentifierRequest(): Promise<void> {
     setStatus("success", `200 OK · identifier resolved · ${Math.round(performance.now() - startedAt)} ms`);
     showMobilePanel("detail", true);
   } catch (error) {
+    shownList = undefined;
     total = 0;
     renderModels([]);
     renderPagination(0);
@@ -860,6 +874,8 @@ function setMode(nextMode: RequestMode): void {
   updateRequestPreview();
 }
 
+let initialOffset = 0;
+
 function hydrateFromLocation(): RequestMode {
   const parameters = new URLSearchParams(location.search);
   if (parameters.get("mode") === "item") {
@@ -895,7 +911,7 @@ function hydrateFromLocation(): RequestMode {
     limitInput.value = requestedLimit;
   }
   const requestedOffset = Number(parameters.get("offset") ?? "0");
-  offset = Number.isSafeInteger(requestedOffset) && requestedOffset >= 0 ? requestedOffset : 0;
+  initialOffset = Number.isSafeInteger(requestedOffset) && requestedOffset >= 0 ? requestedOffset : 0;
   revealActiveAdvancedFilters();
   setMode("list");
   return "list";
@@ -908,7 +924,6 @@ form.addEventListener("submit", (event) => {
   } else if (mode === "identifier") {
     void runIdentifierRequest();
   } else {
-    offset = 0;
     void runListRequest();
   }
 });
@@ -917,19 +932,16 @@ form.addEventListener("input", (event) => {
   if (event.target === queryInput) {
     syncSearchInputs(queryInput.value);
   }
-  offset = 0;
   updateRequestPreview();
 });
 
 resultsQueryInput.addEventListener("input", () => {
   syncSearchInputs(resultsQueryInput.value);
-  offset = 0;
   updateRequestPreview();
 });
 
 resultsSearchForm.addEventListener("submit", (event) => {
   event.preventDefault();
-  offset = 0;
   setMode("list");
   void runListRequest();
 });
@@ -937,7 +949,6 @@ resultsSearchForm.addEventListener("submit", (event) => {
 for (const button of modeButtons) {
   button.addEventListener("click", () => {
     const requestedMode = button.dataset["mode"];
-    offset = 0;
     setMode(requestedMode === "item" || requestedMode === "identifier" ? requestedMode : "list");
   });
 }
@@ -964,20 +975,23 @@ updateResizerState();
 mobileViewport.addEventListener("change", syncMobilePanelAccessibility);
 window.addEventListener("resize", constrainPanelWidths);
 
-previousPage.addEventListener("click", () => {
-  offset = Math.max(0, offset - Number(limitInput.value));
-  updateRequestPreview();
-  void runListRequest();
-});
+function showPage(step: -1 | 1): void {
+  if (shownList === undefined || requestInProgress) {
+    return;
+  }
+  setMode("list");
+  void runListRequest({
+    ...shownList,
+    offset: Math.max(0, shownList.offset + step * shownList.limit),
+  });
+}
 
-nextPage.addEventListener("click", () => {
-  offset += Number(limitInput.value);
-  updateRequestPreview();
-  void runListRequest();
-});
+previousPage.addEventListener("click", () => showPage(-1));
+nextPage.addEventListener("click", () => showPage(1));
 
 copyRequestButton.addEventListener("click", async () => {
-  const command = `curl '${new URL(activePath(), location.origin).toString()}'`;
+  const url = new URL(activePath(), location.origin).toString().replaceAll("'", "%27");
+  const command = `curl '${url}'`;
   copyRequestButton.textContent = await writeClipboard(command) ? "Copied" : "Copy failed";
   window.setTimeout(() => {
     copyRequestButton.textContent = "Copy cURL";
@@ -993,5 +1007,5 @@ if (initialMode === "item") {
 } else if (initialMode === "identifier") {
   void runIdentifierRequest();
 } else {
-  void runListRequest();
+  void runListRequest(filters(initialOffset));
 }
