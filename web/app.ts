@@ -6,6 +6,7 @@ import {
   fetchIdentifier,
   fetchModel,
   fetchModels,
+  fetchModelsPage,
   type ApiModel,
   type Fetcher,
   type ListFilters,
@@ -735,13 +736,14 @@ function syncLocation(list: ListFilters = filters()): void {
   history.replaceState(null, "", `${location.pathname}?${parameters.toString()}`);
 }
 
-async function runListRequest(current: ListFilters = filters()): Promise<void> {
+async function runListRequest(requested: ListFilters = filters()): Promise<void> {
   clearError();
   setBusy(true);
   const startedAt = performance.now();
   try {
+    syncLocation(requested);
+    const { filters: current, response } = await fetchModelsPage(browserFetch, requested);
     syncLocation(current);
-    const response = await fetchModels(browserFetch, current);
     lastResponse = response;
     shownList = current;
     updateRequestPreview();

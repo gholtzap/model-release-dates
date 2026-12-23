@@ -489,6 +489,22 @@ export async function fetchModels(fetcher: Fetcher, filters: ListFilters): Promi
   };
 }
 
+export interface ModelsPage {
+  readonly filters: ListFilters;
+  readonly response: ListResponse;
+}
+
+// An old link can point past the end of the list. Show the last page that has models.
+export async function fetchModelsPage(fetcher: Fetcher, filters: ListFilters): Promise<ModelsPage> {
+  const response = await fetchModels(fetcher, filters);
+  if (response.data.length > 0 || filters.offset === 0) {
+    return { filters, response };
+  }
+  const lastPage = Math.floor(Math.max(0, response.meta.total - 1) / filters.limit) * filters.limit;
+  const available = { ...filters, offset: lastPage };
+  return { filters: available, response: await fetchModels(fetcher, available) };
+}
+
 function parseItemResponse(bodyValue: JsonInput): ItemResponse {
   const body = readRecord(bodyValue, "response");
   const meta = parseMeta(body["meta"], false);
