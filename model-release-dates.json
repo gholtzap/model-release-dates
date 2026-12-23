@@ -1,6 +1,6 @@
 {
   "schema_version": 2,
-  "dataset_version": "2026-07-22.3",
+  "dataset_version": "2026-07-22.4",
   "changelog_url": "https://github.com/gholtzap/model-release-dates/commits/main/model-release-dates.json",
   "release_date_definition": "First public developer availability of the named upstream model through an official API or downloadable weights. For canonical model-family records, availability through an earlier preview or experimental identifier counts; the exact identifiers and their kinds are listed separately. Private previews and announcements without access do not count.",
   "identifier_type_definition": {
@@ -3277,7 +3277,6 @@
       ],
       "capabilities": [
         "text",
-        "vision",
         "weights"
       ],
       "last_changed_at": "2026-07-22",
@@ -3336,7 +3335,6 @@
       ],
       "capabilities": [
         "text",
-        "vision",
         "weights"
       ],
       "last_changed_at": "2026-07-22",
@@ -5075,7 +5073,8 @@
       ],
       "lifecycle_events": [],
       "capabilities": [
-        "text"
+        "text",
+        "vision"
       ],
       "last_changed_at": "2026-07-22",
       "verified_at": "2026-07-22"
@@ -5245,6 +5244,7 @@
       ],
       "capabilities": [
         "text",
+        "vision",
         "deprecated"
       ],
       "last_changed_at": "2026-07-22",
@@ -5308,7 +5308,8 @@
         }
       ],
       "capabilities": [
-        "text"
+        "text",
+        "vision"
       ],
       "last_changed_at": "2026-07-22",
       "verified_at": "2026-07-22"
@@ -5371,7 +5372,8 @@
         }
       ],
       "capabilities": [
-        "text"
+        "text",
+        "vision"
       ],
       "last_changed_at": "2026-07-22",
       "verified_at": "2026-07-22"
@@ -5435,6 +5437,7 @@
       ],
       "capabilities": [
         "text",
+        "vision",
         "deprecated"
       ],
       "last_changed_at": "2026-07-22",
@@ -5730,8 +5733,7 @@
       ],
       "lifecycle_events": [],
       "capabilities": [
-        "text",
-        "vision"
+        "text"
       ],
       "last_changed_at": "2026-07-22",
       "verified_at": "2026-07-22"
@@ -7293,6 +7295,7 @@
       ],
       "capabilities": [
         "text",
+        "vision",
         "reasoning",
         "deprecated"
       ],
@@ -7423,6 +7426,7 @@
       ],
       "capabilities": [
         "text",
+        "vision",
         "reasoning",
         "deprecated"
       ],
@@ -7488,6 +7492,7 @@
       ],
       "capabilities": [
         "text",
+        "vision",
         "reasoning"
       ],
       "last_changed_at": "2026-07-22",
@@ -7531,6 +7536,7 @@
       "lifecycle_events": [],
       "capabilities": [
         "text",
+        "vision",
         "reasoning"
       ],
       "last_changed_at": "2026-07-22",
@@ -7660,6 +7666,7 @@
       ],
       "capabilities": [
         "text",
+        "vision",
         "reasoning"
       ],
       "last_changed_at": "2026-07-22",
@@ -7724,6 +7731,7 @@
       ],
       "capabilities": [
         "text",
+        "vision",
         "reasoning",
         "deprecated"
       ],
@@ -7762,6 +7770,7 @@
       "lifecycle_events": [],
       "capabilities": [
         "text",
+        "vision",
         "reasoning"
       ],
       "last_changed_at": "2026-07-22",

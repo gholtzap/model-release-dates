@@ -16,6 +16,7 @@ import {
   fetchIdentifier,
   fetchModel,
   fetchModels,
+  fetchModelsPage,
   type Fetcher,
   type JsonValue,
   type ListFilters,
@@ -115,6 +116,42 @@ test("every provider in the explorer's filter lists models", async () => {
   for (const provider of providers) {
     const result = await fetchModels(handlerFetch, defaultFilters({ provider }));
     assert.ok(result.meta.total > 0, `${provider} lists no models`);
+  }
+});
+
+test("a page past the end shows the last page that has models", async () => {
+  const all = (await fetchModels(handlerFetch, defaultFilters({ q: "gpt" }))).meta.total;
+  const past = await fetchModelsPage(handlerFetch, defaultFilters({ q: "gpt", limit: 25, offset: 5000 }));
+  assert.equal(past.filters.offset, Math.floor((all - 1) / 25) * 25);
+  assert.equal(past.response.meta.offset, past.filters.offset);
+  assert.ok(past.response.data.length > 0);
+
+  const first = await fetchModelsPage(handlerFetch, defaultFilters({ q: "gpt", limit: 25 }));
+  assert.equal(first.filters.offset, 0);
+  assert.equal(first.response.data.length, 25);
+
+  const none = await fetchModelsPage(handlerFetch, defaultFilters({ q: "no such model", offset: 50 }));
+  assert.equal(none.response.meta.total, 0);
+  assert.equal(none.filters.offset, 0);
+});
+
+test("the image filter follows what each provider says its model accepts", async () => {
+  const filters = defaultFilters({ capabilities: ["vision"] });
+  const listed = new Set<string>();
+  for (let offset = 0; ; offset += 50) {
+    const page = await fetchModels(handlerFetch, { ...filters, offset });
+    page.data.forEach((model) => listed.add(model.model));
+    if (offset + page.meta.count >= page.meta.total) break;
+  }
+  for (const model of [
+    "openai/codex-mini-latest", "openai/gpt-4-turbo", "openai/gpt-4.1", "openai/gpt-4.1-mini",
+    "openai/gpt-4.1-nano", "openai/o1", "openai/o1-pro", "openai/o3", "openai/o3-deep-research",
+    "openai/o3-pro", "openai/o4-mini", "openai/o4-mini-deep-research", "meta/llama-3.2-11b",
+  ]) {
+    assert.ok(listed.has(model), `${model} accepts images`);
+  }
+  for (const model of ["meta/llama-3.2-1b", "meta/llama-3.2-3b", "openai/gpt-4o-mini-search-preview", "openai/o3-mini"]) {
+    assert.ok(!listed.has(model), `${model} does not accept images`);
   }
 });
 
